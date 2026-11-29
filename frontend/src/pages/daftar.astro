@@ -180,10 +180,54 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
               </div>
             </div>
 
+            <!-- PERSETUJUAN: wajib membuka S&K dan Kebijakan Privasi dulu -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <p class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">Persetujuan Pendaftaran</p>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Buka dan baca kedua dokumen berikut terlebih dahulu. Kotak persetujuan baru bisa dicentang setelah keduanya dibuka.
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <a
+                  href="/syarat-ketentuan"
+                  target="_blank"
+                  rel="noopener"
+                  data-legal="terms"
+                  class="legal-link flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-white border border-slate-300 hover:border-[#059669] text-slate-800 font-bold transition"
+                >
+                  <span>Syarat &amp; Ketentuan</span>
+                  <span class="legal-status text-[10px] font-extrabold text-amber-600">Belum dibuka</span>
+                </a>
+                <a
+                  href="/kebijakan-privasi"
+                  target="_blank"
+                  rel="noopener"
+                  data-legal="privacy"
+                  class="legal-link flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-white border border-slate-300 hover:border-[#059669] text-slate-800 font-bold transition"
+                >
+                  <span>Kebijakan Privasi</span>
+                  <span class="legal-status text-[10px] font-extrabold text-amber-600">Belum dibuka</span>
+                </a>
+              </div>
+
+              <label id="consent-label" class="flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed cursor-not-allowed">
+                <input
+                  type="checkbox"
+                  id="reg-consent"
+                  disabled
+                  class="mt-0.5 w-4 h-4 accent-[#059669] cursor-not-allowed"
+                />
+                <span>
+                  Saya telah membuka dan membaca Syarat &amp; Ketentuan serta Kebijakan Privasi InfoProperti, dan menyetujuinya.
+                </span>
+              </label>
+            </div>
+
             <button
               type="submit"
               id="btn-daftar"
-              class="w-full bg-[#059669] hover:bg-emerald-700 text-white font-extrabold text-sm py-3 rounded-xl shadow-xs transition cursor-pointer"
+              disabled
+              class="w-full bg-[#059669] hover:bg-emerald-700 text-white font-extrabold text-sm py-3 rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#059669]"
             >
               Daftar Sekarang
             </button>
@@ -193,13 +237,6 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
             <p class="text-slate-600">
               Sudah punya akun?
               <a href="/masuk" class="font-bold text-[#059669] hover:underline">Masuk</a> sekarang
-            </p>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Dengan Melanjutkan, Anda menyetujui
-              <a href="/syarat-ketentuan" class="font-bold text-slate-800 underline hover:text-[#059669]">Syarat &amp; Ketentuan</a>
-              dan
-              <a href="/kebijakan-privasi" class="font-bold text-slate-800 underline hover:text-[#059669]">Kebijakan Privasi</a>
-              InfoProperti.
             </p>
           </div>
         </div>
@@ -277,6 +314,54 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
         reader.readAsDataURL(file);
       });
 
+      // ===== Persetujuan S&K + Kebijakan Privasi =====
+      const consentBox = document.getElementById('reg-consent');
+      const consentLabel = document.getElementById('consent-label');
+      const submitBtn = document.getElementById('btn-daftar');
+      const legalOpened = { terms: false, privacy: false };
+
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('ip_legal_opened') || '{}');
+        legalOpened.terms = !!stored.terms;
+        legalOpened.privacy = !!stored.privacy;
+      } catch {}
+
+      function refreshConsent() {
+        document.querySelectorAll('.legal-link').forEach((link) => {
+          const opened = !!legalOpened[link.getAttribute('data-legal')];
+          const status = link.querySelector('.legal-status');
+          if (status) {
+            status.textContent = opened ? '✓ Sudah dibuka' : 'Belum dibuka';
+            status.className = `legal-status text-[10px] font-extrabold ${opened ? 'text-emerald-600' : 'text-amber-600'}`;
+          }
+        });
+
+        const ready = legalOpened.terms && legalOpened.privacy;
+        if (consentBox) {
+          consentBox.disabled = !ready;
+          consentBox.className = `mt-0.5 w-4 h-4 accent-[#059669] ${ready ? 'cursor-pointer' : 'cursor-not-allowed'}`;
+          if (!ready) consentBox.checked = false;
+        }
+        if (consentLabel) {
+          consentLabel.className = `flex items-start gap-2.5 text-[11px] leading-relaxed ${
+            ready ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'
+          }`;
+        }
+        if (submitBtn) submitBtn.disabled = !(ready && consentBox && consentBox.checked);
+      }
+
+      document.querySelectorAll('.legal-link').forEach((link) => {
+        const mark = () => {
+          legalOpened[link.getAttribute('data-legal')] = true;
+          try { sessionStorage.setItem('ip_legal_opened', JSON.stringify(legalOpened)); } catch {}
+          refreshConsent();
+        };
+        link.addEventListener('click', mark);
+        link.addEventListener('auxclick', mark);
+      });
+      consentBox?.addEventListener('change', refreshConsent);
+      refreshConsent();
+
       function showAlert(msg, isErr = true) {
         alertBox.textContent = msg;
         alertBox.className = `p-3 rounded-xl text-xs font-semibold ${
@@ -314,6 +399,10 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
 
       document.getElementById('register-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!(legalOpened.terms && legalOpened.privacy && consentBox && consentBox.checked)) {
+          showAlert('Buka Syarat & Ketentuan dan Kebijakan Privasi, lalu centang persetujuan.');
+          return;
+        }
         syncNikDigits();
 
         const pass = document.getElementById('reg-password').value;
