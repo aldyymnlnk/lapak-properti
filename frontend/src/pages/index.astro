@@ -2,108 +2,79 @@
 export const prerender = false;
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import { getAllProperties } from '../lib/properties';
 
-const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
+const FALLBACK_IMG =
+  'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80';
 
-const FALLBACK_PROPERTIES = [
-  {
-    id: 'demo-kos-soekarno-hatta',
-    title: 'Kos Eksklusif Griya Suhat Malang',
-    category: 'kos',
-    location: 'Jl. Soekarno Hatta, Lowokwaru, Kota Malang',
-    price: 1350000,
-    price_unit: 'bulan',
-    status: 'AVAILABLE',
-    image_url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'demo-rumah-sawojajar',
-    title: 'Rumah Minimalis 2 Lantai Sawojajar',
-    category: 'rumah',
-    location: 'Sawojajar, Kedungkandang, Kota Malang',
-    price: 850000000,
-    price_unit: 'unit',
-    status: 'AVAILABLE',
-    image_url: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'demo-tanah-dau',
-    title: 'Kavling Tanah Strategis Jalur Wisata Dau',
-    category: 'tanah',
-    location: 'Dau, Kabupaten Malang',
-    price: 375000000,
-    price_unit: 'kavling',
-    status: 'AVAILABLE',
-    image_url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80'
-  }
-];
-
-let allProperties: any[] = [];
-try {
-  const res = await fetch(`${API_URL}/api/properties`, { cache: 'no-store' });
-  if (res.ok) {
-    const data = await res.json();
-    allProperties = Array.isArray(data) && data.length > 0 ? data : FALLBACK_PROPERTIES;
-  } else {
-    allProperties = FALLBACK_PROPERTIES;
-  }
-} catch {
-  allProperties = FALLBACK_PROPERTIES;
-}
-
+// Data dibaca langsung dari database (fetch relatif ke /api gagal saat SSR).
+const allProperties: any[] = await getAllProperties(Astro.locals);
 const featuredProperties = allProperties.slice(0, 3);
 
-const fallbackGallery = [
+const isLocked = (item: any) => ['booked', 'sold'].includes(String(item?.status || '').toLowerCase());
+
+// Galeri beranda: foto asli dari unit yang diposting; sisanya foto contoh (berlabel "Contoh").
+const samplePhotos = [
   {
-    id: 'demo-kos-soekarno-hatta',
-    title: 'Interior Kamar Kos Eksklusif',
+    id: '',
+    title: 'Interior Kamar Kos',
     category: 'kos',
-    location: 'Lowokwaru, Kota Malang',
-    image_url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80'
+    location: 'Malang Raya',
+    image_url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80',
+    sample: true
   },
   {
-    id: 'demo-rumah-sawojajar',
-    title: 'Fasad Rumah Minimalis Modern',
+    id: '',
+    title: 'Fasad Rumah Minimalis',
     category: 'rumah',
-    location: 'Kawasan Araya, Malang Raya',
-    image_url: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=800&q=80'
+    location: 'Malang Raya',
+    image_url: 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=800&q=80',
+    sample: true
   },
   {
-    id: 'demo-tanah-dau',
-    title: 'Kawasan Kavling Tanah Siap Bangun',
+    id: '',
+    title: 'Kawasan Kavling Tanah',
     category: 'tanah',
-    location: 'Sukun & Dau, Malang',
-    image_url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80'
+    location: 'Malang Raya',
+    image_url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80',
+    sample: true
   }
 ];
+const realPhotos = allProperties
+  .filter((p: any) => p?.image_url)
+  .slice(0, 3)
+  .map((p: any) => ({
+    id: p.id,
+    title: p.title,
+    category: p.category,
+    location: p.location,
+    image_url: p.image_url,
+    sample: false
+  }));
+const galleryPreview = [...realPhotos, ...samplePhotos].slice(0, 3);
 
-const galleryPreview = (allProperties.length >= 3 ? allProperties.slice(0, 3) : [...allProperties, ...fallbackGallery]).slice(0, 3);
-
-const testimonials = [
+const steps = [
   {
-    name: 'Nadia Putri Maharani',
-    role: 'Mahasiswi UB • Penyewa Kos',
-    unit: 'Kos Exclusive Soekarno Hatta',
-    quote: 'Enak banget pakai InfoProperti, status kamarnya jelas dan begitu klik unit langsung bisa tanya jadwal survei lewat WhatsApp tanpa ribet.'
+    no: '1',
+    title: 'Cari unit yang sesuai',
+    desc: 'Telusuri katalog Kos, Rumah, dan Kavling Tanah. Filter berdasarkan kategori dan cari berdasarkan lokasi atau fasilitas.'
   },
   {
-    name: 'Rizky Pratama Wijaya',
-    role: 'Karyawan Swasta • Pembeli Rumah',
-    unit: 'Rumah Minimalis Araya',
-    quote: 'Spesifikasi luas tanah, sertifikat SHM, sampai simulasi cicilannya langsung terlihat di halaman detail. Proses survei dan negosiasinya transparan.'
+    no: '2',
+    title: 'Cek detail dan status unit',
+    desc: 'Lihat spesifikasi, foto, harga, dan status TERSEDIA atau TERKUNCI pada halaman detail setiap unit.'
   },
   {
-    name: 'Hendra Saputra',
-    role: 'Investor Lokal • Pembeli Kavling',
-    unit: 'Kavling Siap Bangun Lowokwaru',
-    quote: 'Peta lokasi dan dimensi tanah sesuai dengan kondisi lapangan saat dicek bersama tim. Sangat membantu sebelum memutuskan transaksi.'
+    no: '3',
+    title: 'Hubungi agen lewat WhatsApp',
+    desc: 'Tanyakan ketersediaan, atur jadwal survei, atau ajukan booking langsung ke agen atau pengiklan.'
   }
 ];
 
 const faqs = [
   {
-    q: 'Apakah status ketersediaan unit di InfoProperti selalu akurat?',
-    a: 'Ya. Setiap unit yang ditampilkan memiliki indikator status TERSEDIA atau TERKUNCI secara real-time untuk mencegah bentrok jadwal pemesanan antar calon pembeli.'
+    q: 'Bagaimana saya tahu sebuah unit masih tersedia?',
+    a: 'Setiap unit memiliki status TERSEDIA atau TERKUNCI. Status diperbarui oleh agen atau admin, dan unit yang sudah dipesan atau terjual ditandai TERKUNCI. Sebelum survei atau membayar, tetap konfirmasi ketersediaan lewat WhatsApp.'
   },
   {
     q: 'Bagaimana cara menanyakan detail atau menjadwalkan survei lokasi?',
@@ -116,6 +87,10 @@ const faqs = [
   {
     q: 'Apakah ada biaya tambahan bagi calon penyewa atau pembeli saat mencari unit?',
     a: 'Tidak ada. Pencarian katalog, pengecekan spesifikasi, hingga konsultasi jadwal survei lokasi melalui website InfoProperti sepenuhnya gratis bagi calon pembeli.'
+  },
+  {
+    q: 'Bagaimana cara menjadi agen di InfoProperti?',
+    a: 'Daftar sebagai agen di halaman pendaftaran dengan NIK dan foto KTP. Tim kami akan memverifikasi data Anda, lalu akun diaktifkan dan Anda dikabari lewat WhatsApp.'
   }
 ];
 
@@ -129,20 +104,24 @@ const websiteSchema = {
   name: 'InfoProperti',
   url: 'https://infoproperti.web.id/'
 };
+
+const pageTitle = 'InfoProperti — Kos, Rumah & Kavling Tanah di Malang Raya';
+const pageDesc =
+  'Cari Kos, Rumah, dan Kavling Tanah di Malang Raya dengan spesifikasi transparan, status ketersediaan unit yang jelas, dan konsultasi langsung lewat WhatsApp.';
 ---
 
 <html lang="id" class="scroll-smooth">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Beranda — InfoProperti</title>
-    <meta name="description" content="Platform pencarian Kos, Rumah, dan Kavling Tanah terverifikasi di Malang Raya dengan status unit real-time dan konsultasi WhatsApp." />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDesc} />
     <link rel="canonical" href="https://infoproperti.web.id/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="InfoProperti" />
     <meta property="og:url" content="https://infoproperti.web.id/" />
-    <meta property="og:title" content="Beranda — InfoProperti" />
-    <meta property="og:description" content="Platform pencarian Kos, Rumah, dan Kavling Tanah terverifikasi di Malang Raya dengan status unit real-time dan konsultasi WhatsApp." />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDesc} />
     <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
     <style is:global>
       @import '../styles/global.css';
@@ -160,13 +139,13 @@ const websiteSchema = {
         <div class="relative max-w-4xl mx-auto text-center z-10">
           <span class="inline-flex items-center gap-1.5 px-3.5 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-400 mb-4 backdrop-blur-sm">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            Marketplace Hunian & Kavling Terverifikasi Malang Raya
+            Marketplace Properti Malang Raya • Agen Terverifikasi
           </span>
           <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight mb-4 leading-tight">
-            Temukan & Amankan Properti Tanpa Risiko Double-Booking
+            Cari Properti di Malang Raya dengan Status Unit yang Selalu Jelas
           </h1>
           <p class="text-slate-300 text-sm md:text-base max-w-2xl mx-auto leading-relaxed mb-8">
-            Jelajahi unit Kos, Rumah, dan Kavling Tanah dengan spesifikasi transparan, status ketersediaan real-time, dan terhubung langsung ke WhatsApp agen atau pengiklan.
+            Jelajahi unit Kos, Rumah, dan Kavling Tanah dengan spesifikasi transparan, status ketersediaan terkini, dan komunikasi langsung lewat WhatsApp dengan agen atau pengiklan.
           </p>
 
           <div class="flex flex-wrap items-center justify-center gap-3">
@@ -188,10 +167,10 @@ const websiteSchema = {
               Tentang InfoProperti
             </span>
             <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
-              Platform Pencarian Kos, Rumah & Kavling Tanah yang Jelas dan Terverifikasi
+              Platform Pencarian Kos, Rumah & Kavling Tanah yang Jelas dan Mudah Dipahami
             </h2>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              <strong>InfoProperti</strong> hadir untuk memudahkan mahasiswa, keluarga, maupun investor menemukan properti di Malang Raya tanpa informasi yang membingungkan. Setiap listing dilengkapi rincian ukuran, legalitas sertifikat (SHM/HGB), fasilitas, peta lokasi akurat, serta simulasi estimasi biaya.
+              <strong>InfoProperti</strong> hadir untuk memudahkan mahasiswa, keluarga, maupun investor menemukan properti di Malang Raya tanpa informasi yang membingungkan. Setiap listing dilengkapi rincian ukuran, informasi legalitas, fasilitas, dan lokasi. Agen yang memasang unit diverifikasi identitasnya oleh tim kami.
             </p>
             <div class="pt-1">
               <a href="/tentang" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#059669] hover:text-emerald-700">
@@ -206,7 +185,7 @@ const websiteSchema = {
             <div class="relative rounded-2xl overflow-hidden border border-slate-200 shadow-md h-64 sm:h-72 lg:h-80 bg-slate-200 group">
               <img
                 src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80"
-                alt="Hunian Modern & Kavling Terverifikasi InfoProperti"
+                alt="Hunian modern di Malang Raya — InfoProperti"
                 class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/20 to-transparent"></div>
@@ -215,13 +194,13 @@ const websiteSchema = {
               <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 text-white">
                 <div>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#059669] text-[10px] font-extrabold uppercase tracking-wide shadow">
-                    Terverifikasi Fisik & Legalitas
+                    Agen Terverifikasi KTP
                   </span>
-                  <p class="text-xs sm:text-sm font-bold mt-1.5">Kos, Rumah & Kavling Siap Huni di Malang Raya</p>
+                  <p class="text-xs sm:text-sm font-bold mt-1.5">Kos, Rumah & Kavling di Malang Raya</p>
                 </div>
                 <div class="bg-slate-900/85 backdrop-blur-xs border border-slate-700 px-3 py-2 rounded-xl text-right">
-                  <strong class="block text-sm font-black text-emerald-400">100%</strong>
-                  <span class="text-[10px] text-slate-300">Data Transparan</span>
+                  <strong class="block text-sm font-black text-emerald-400">Kos • Rumah • Tanah</strong>
+                  <span class="text-[10px] text-slate-300">Satu katalog terpadu</span>
                 </div>
               </div>
             </div>
@@ -233,7 +212,7 @@ const websiteSchema = {
       <section class="max-w-6xl mx-auto px-4 pt-6 pb-4">
         <div class="text-center max-w-2xl mx-auto mb-6">
           <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Mengapa Memilih Kami?</span>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">Keunggulan Bertransaksi di InfoProperti</h2>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">Keunggulan Mencari Properti di InfoProperti</h2>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -243,9 +222,9 @@ const websiteSchema = {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            <h3 class="text-sm font-extrabold text-slate-900">Data Spesifikasi & Legalitas Lengkap</h3>
+            <h3 class="text-sm font-extrabold text-slate-900">Data Spesifikasi yang Terbuka</h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Rincian luas tanah, bangunan, fasilitas kamar, hingga status sertifikat (SHM/HGB) ditampilkan terbuka sebelum Anda survei.
+              Rincian luas, fasilitas, dan informasi legalitas ditampilkan terbuka sebelum Anda survei. Tetap cek dokumen asli saat transaksi.
             </p>
           </div>
 
@@ -255,9 +234,9 @@ const websiteSchema = {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
             </div>
-            <h3 class="text-sm font-extrabold text-slate-900">Status Unit Real-Time (Anti Double-Booking)</h3>
+            <h3 class="text-sm font-extrabold text-slate-900">Status Ketersediaan Unit yang Jelas</h3>
             <p class="text-xs text-slate-600 leading-relaxed">
-              Unit yang sudah terisi otomatis ditandai terkunci sehingga calon pembeli tidak membuang waktu menanyakan unit yang sudah laku.
+              Unit yang sudah dipesan atau terjual ditandai TERKUNCI, sehingga Anda tidak membuang waktu menanyakan unit yang sudah laku.
             </p>
           </div>
 
@@ -292,14 +271,16 @@ const websiteSchema = {
           {featuredProperties.length > 0 ? (
             <div id="featured-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
               {featuredProperties.map((item: any) => {
-                const isBooked = String(item.status || '').toUpperCase() === 'BOOKED';
+                const isBooked = isLocked(item);
                 return (
                   <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
                     <div>
                       <div class="relative h-48 bg-slate-200 overflow-hidden">
                         <img
-                          src={item.image_url || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80'}
+                          src={item.image_url || FALLBACK_IMG}
                           alt={item.title}
+                          loading="lazy"
+                          decoding="async"
                           class="w-full h-full object-cover hover:scale-105 transition duration-300"
                         />
                         <span class="absolute top-3 left-3 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-slate-900/80 text-white">
@@ -334,7 +315,7 @@ const websiteSchema = {
             </div>
           ) : (
             <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-              Belum ada unit properti yang ditampilkan. Silakan buka halaman Katalog untuk memuat data terbaru.
+              Belum ada unit properti yang ditampilkan. Unit yang diposting admin atau agen akan otomatis tampil di sini.
             </div>
           )}
         </div>
@@ -360,10 +341,18 @@ const websiteSchema = {
               class="group relative h-60 rounded-2xl overflow-hidden bg-slate-200 border border-slate-200 shadow-xs block"
             >
               <img
-                src={gal.image_url || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80'}
+                src={gal.image_url || FALLBACK_IMG}
                 alt={gal.title}
+                loading="lazy"
+                decoding="async"
+                onerror={`this.onerror=null;this.src='${FALLBACK_IMG}'`}
                 class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
               />
+              {gal.sample && (
+                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold uppercase">
+                  Contoh
+                </span>
+              )}
               <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent"></div>
               <div class="absolute bottom-4 left-4 right-4 text-white">
                 <span class="inline-block px-2 py-0.5 rounded bg-[#059669] text-[10px] font-extrabold uppercase mb-1.5">
@@ -377,30 +366,22 @@ const websiteSchema = {
         </div>
       </section>
 
-      <!-- 6. TESTIMONI PENGGUNA (3 SAJA) -->
+      <!-- 6. CARA KERJA -->
       <section class="max-w-6xl mx-auto px-4 pt-12 pb-4">
         <div class="text-center max-w-2xl mx-auto mb-8">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Pengalaman Pengguna</span>
-          <h2 class="text-2xl font-extrabold text-slate-900 mt-0.5">Apa Kata Penyewa & Pembeli?</h2>
-          <p class="text-xs text-slate-500 mt-1">Cerita nyata pengguna yang menemukan hunian dan aset properti melalui InfoProperti.</p>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Cara Kerja</span>
+          <h2 class="text-2xl font-extrabold text-slate-900 mt-0.5">Tiga Langkah Menemukan Unit</h2>
+          <p class="text-xs text-slate-500 mt-1">Dari mencari sampai menghubungi agen, tanpa proses yang berbelit.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((t) => (
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
-              <div class="space-y-3">
-                <div class="flex items-center gap-1 text-amber-400 text-xs">
-                  <span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span>
-                </div>
-                <p class="text-xs text-slate-600 leading-relaxed italic">"{t.quote}"</p>
+          {steps.map((st) => (
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+              <div class="w-9 h-9 rounded-full bg-[#059669] text-white flex items-center justify-center text-sm font-extrabold">
+                {st.no}
               </div>
-              <div class="pt-3 border-t border-slate-100">
-                <strong class="block text-xs font-extrabold text-slate-900">{t.name}</strong>
-                <span class="block text-[11px] text-slate-500">{t.role}</span>
-                <span class="inline-block mt-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                  Unit: {t.unit}
-                </span>
-              </div>
+              <h3 class="text-sm font-extrabold text-slate-900">{st.title}</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">{st.desc}</p>
             </div>
           ))}
         </div>
@@ -411,7 +392,7 @@ const websiteSchema = {
         <div class="text-center mb-8">
           <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Pusat Bantuan</span>
           <h2 class="text-2xl font-extrabold text-slate-900 mt-0.5">Pertanyaan yang Sering Diajukan (FAQ)</h2>
-          <p class="text-xs text-slate-500 mt-1">Jawaban cepat seputar pengecekan unit, survei lokasi, dan konsultasi di InfoProperti.</p>
+          <p class="text-xs text-slate-500 mt-1">Jawaban cepat seputar status unit, survei lokasi, dan menjadi agen di InfoProperti.</p>
         </div>
 
         <div class="space-y-3">
@@ -468,98 +449,11 @@ const websiteSchema = {
 
     <Footer />
 
-    <script is:inline define:vars={{ apiUrl: API_URL, defaultGallery: fallbackGallery, defaultProps: FALLBACK_PROPERTIES }}>
-      const API_BASE = apiUrl || '';
-      const featuredContainer = document.getElementById('featured-container');
-      const galleryGrid = document.getElementById('gallery-grid');
-
-      function renderFeaturedAndGallery(list) {
-        const items = Array.isArray(list) && list.length > 0 ? list : defaultProps;
-        const topThree = items.slice(0, 3);
-
-        if (featuredContainer) {
-          const cardsHtml = topThree.map((item) => {
-            const isBooked = String(item.status || '').toUpperCase() === 'BOOKED';
-            return `
-              <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-                <div>
-                  <div class="relative h-48 bg-slate-200 overflow-hidden">
-                    <img
-                      src="${item.image_url || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80'}"
-                      alt="${item.title || ''}"
-                      class="w-full h-full object-cover hover:scale-105 transition duration-300"
-                    />
-                    <span class="absolute top-3 left-3 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-slate-900/80 text-white">
-                      ${item.category || 'PROPERTI'}
-                    </span>
-                    <span class="absolute top-3 right-3 text-[10px] font-extrabold px-2.5 py-1 rounded-md text-white ${isBooked ? 'bg-rose-600' : 'bg-emerald-600'}">
-                      ${isBooked ? 'TERKUNCI' : 'TERSEDIA'}
-                    </span>
-                  </div>
-                  <div class="p-5">
-                    <h3 class="text-base font-bold text-slate-900 line-clamp-1">${item.title || ''}</h3>
-                    <p class="text-xs text-slate-500 mt-1 truncate">${item.location || ''}</p>
-                    <p class="text-base font-extrabold text-[#059669] mt-3">
-                      Rp ${Number(item.price || 0).toLocaleString('id-ID')}
-                      <span class="text-xs font-normal text-slate-500">/${item.price_unit || 'bulan'}</span>
-                    </p>
-                  </div>
-                </div>
-                <div class="p-5 pt-0">
-                  <a
-                    href="/property/${item.id}"
-                    class="block w-full text-center font-semibold text-xs py-2.5 rounded-xl transition ${
-                      isBooked ? 'bg-slate-200 text-slate-700' : 'bg-[#059669] hover:bg-emerald-700 text-white'
-                    }"
-                  >
-                    ${isBooked ? 'Lihat Detail Unit' : 'Lihat Detail & Hubungi WA'}
-                  </a>
-                </div>
-              </article>
-            `;
-          }).join('');
-
-          featuredContainer.innerHTML = `<div id="featured-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">${cardsHtml}</div>`;
-        }
-
-        if (galleryGrid) {
-          const galleryItems = (items.length >= 3 ? items.slice(0, 3) : [...items, ...defaultGallery]).slice(0, 3);
-          galleryGrid.innerHTML = galleryItems.map((gal) => `
-            <a
-              href="${gal.id ? `/property/${gal.id}` : '/galeri'}"
-              class="group relative h-60 rounded-2xl overflow-hidden bg-slate-200 border border-slate-200 shadow-xs block"
-            >
-              <img
-                src="${gal.image_url || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80'}"
-                alt="${gal.title || ''}"
-                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-              />
-              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent"></div>
-              <div class="absolute bottom-4 left-4 right-4 text-white">
-                <span class="inline-block px-2 py-0.5 rounded bg-[#059669] text-[10px] font-extrabold uppercase mb-1.5">
-                  ${gal.category || 'PROPERTI'}
-                </span>
-                <h3 class="text-sm font-bold line-clamp-1">${gal.title || ''}</h3>
-                <p class="text-[11px] text-slate-300 truncate">${gal.location || ''}</p>
-              </div>
-            </a>
-          `).join('');
-        }
-      }
-
-      async function syncHomeData() {
-        try {
-          const res = await fetch(`${API_BASE}/api/properties?t=${Date.now()}`, { cache: 'no-store' });
-          if (!res.ok) return;
-          const data = await res.json();
-          renderFeaturedAndGallery(data);
-        } catch {
-          // Pertahankan data SSR jika fetch gagal
-        }
-      }
-
-      window.addEventListener('focus', syncHomeData);
-      window.addEventListener('pageshow', syncHomeData);
+    <script is:inline>
+      // Muat ulang saat halaman dipulihkan dari cache tombol "kembali", supaya unit terbaru tampil.
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) window.location.reload();
+      });
     </script>
   </body>
 </html>
