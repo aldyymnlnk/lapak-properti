@@ -181,7 +181,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
               />
             </div>
             <p class="text-[11px] text-slate-500 leading-snug">
-              Setelah mendaftar, akun Anda akan diverifikasi oleh Admin. Anda baru bisa login setelah akun diaktifkan.
+              Setelah mendaftar, akun Anda akan diverifikasi oleh Super Admin lewat data KTP. Anda baru bisa login setelah akun diaktifkan, dan akan dikabari lewat WhatsApp.
             </p>
             <button
               type="submit"
@@ -447,7 +447,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
             formReg.reset();
             if (tabLogin) tabLogin.click();
             showAlert(
-              data.message || 'Pendaftaran berhasil dan menunggu verifikasi KTP oleh Admin.',
+              data.message || 'Pendaftaran berhasil dan menunggu verifikasi KTP oleh Super Admin.',
               false
             );
           } catch (err) {
