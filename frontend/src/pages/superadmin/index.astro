@@ -49,6 +49,9 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
       </section>
 
       <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+        <!-- ALERT ERROR API JIKA ADA -->
+        <div id="sa-global-alert" class="hidden p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold"></div>
+
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
             <span class="text-[11px] font-bold text-slate-400 uppercase">Total Unit Properti</span>
@@ -81,8 +84,11 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
                 Antrean Verifikasi Agen
                 <span id="agent-queue-count" class="ml-1.5 px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-black">0</span>
               </h2>
-              <p class="text-[11px] text-slate-500 mt-0.5">Pendaftar dari Portal Agen menunggu pengecekan NIK &amp; foto KTP sebelum bisa login.</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Pendaftar Agen menunggu pengecekan NIK &amp; foto KTP sebelum bisa login.</p>
             </div>
+            <button type="button" id="btn-refresh-queue" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
+              Refresh Antrean
+            </button>
           </div>
           <div id="agent-queue-list" class="divide-y divide-slate-100 text-xs">
             <div class="p-6 text-center text-slate-400">Memuat antrean...</div>
@@ -180,7 +186,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
 
     <Footer />
 
-    <!-- MODAL FOTO KTP (foto KTP berbentuk data URL tidak bisa dibuka lewat link biasa) -->
+    <!-- MODAL FOTO KTP -->
     <div id="ktp-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
       <button type="button" id="ktp-close" class="absolute top-5 right-5 text-white bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer">
         Tutup &times;
@@ -190,6 +196,18 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
 
     <script is:inline define:vars={{ apiUrl: API_URL }}>
       const API_BASE = apiUrl || '';
+      const globalAlert = document.getElementById('sa-global-alert');
+
+      function showGlobalError(msg) {
+        if (!globalAlert) return;
+        globalAlert.textContent = msg;
+        globalAlert.classList.remove('hidden');
+      }
+
+      function hideGlobalError() {
+        if (!globalAlert) return;
+        globalAlert.classList.add('hidden');
+      }
 
       function escapeHtml(str) {
         return String(str == null ? '' : str)
@@ -211,7 +229,6 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
         localStorage.removeItem('ip_auth_token');
       }
 
-      // Semua request ke API membawa token Bearer; 401 -> kembali ke login super admin
       function authFetch(url, opts) {
         opts = opts || {};
         const headers = Object.assign({}, opts.headers || {});
@@ -262,7 +279,6 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
       const usersCache = {};
       const ktpMap = {};
 
-      // ---------- Viewer foto KTP ----------
       const ktpModal = document.getElementById('ktp-modal');
       const ktpImg = document.getElementById('ktp-img');
 
@@ -280,45 +296,63 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
         if (e.target === ktpModal) ktpModal.classList.add('hidden');
       });
 
+      function extractList(payload) {
+        if (Array.isArray(payload)) return payload;
+        if (payload && Array.isArray(payload.users)) return payload.users;
+        if (payload && Array.isArray(payload.data)) return payload.data;
+        return [];
+      }
+
       async function loadDashboardData() {
         if (!isAuthorized) return;
+        hideGlobalError();
+
         try {
           const [usersRes, propsRes, ordersRes] = await Promise.all([
-            authFetch(`${API_BASE}/api/superadmin/users`, { cache: 'no-store' }),
-            fetch(`${API_BASE}/api/properties`, { cache: 'no-store' }),
-            authFetch(`${API_BASE}/api/admin/orders`, { cache: 'no-store' })
+            authFetch(`${API_BASE}/api/superadmin/users?t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${API_BASE}/api/properties?t=${Date.now()}`, { cache: 'no-store' }),
+            authFetch(`${API_BASE}/api/admin/orders?t=${Date.now()}`, { cache: 'no-store' })
           ]);
 
-          const users = usersRes.ok ? await usersRes.json().catch(() => []) : [];
-          const props = propsRes.ok ? await propsRes.json().catch(() => []) : [];
-          const orders = ordersRes.ok ? await ordersRes.json().catch(() => []) : [];
+          const usersRaw = await usersRes.json().catch(() => null);
+          const propsRaw = await propsRes.json().catch(() => null);
+          const ordersRaw = await ordersRes.json().catch(() => null);
 
-          document.getElementById('stat-props').textContent = String(Array.isArray(props) ? props.length : 0);
-          const bookedCount = Array.isArray(props)
-            ? props.filter((p) => ['BOOKED', 'SOLD'].includes(String(p.status).toUpperCase())).length
-            : 0;
+          if (!usersRes.ok) {
+            const errText = (usersRaw && usersRaw.error) || `Gagal memuat data pengguna (HTTP ${usersRes.status}).`;
+            showGlobalError(errText);
+            document.getElementById('agent-queue-list').innerHTML = `<div class="p-6 text-center text-rose-600 font-semibold">${escapeHtml(errText)}</div>`;
+            document.getElementById('users-tbody').innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-rose-600 font-semibold">${escapeHtml(errText)}</td></tr>`;
+          }
+
+          const users = usersRes.ok ? extractList(usersRaw) : [];
+          const props = propsRes.ok ? extractList(propsRaw) : [];
+          const orders = ordersRes.ok ? extractList(ordersRaw) : [];
+
+          document.getElementById('stat-props').textContent = String(props.length);
+          const bookedCount = props.filter((p) => ['BOOKED', 'SOLD'].includes(String(p.status).toUpperCase())).length;
           document.getElementById('stat-booked').textContent = `${bookedCount} unit terkunci`;
 
-          document.getElementById('stat-orders').textContent = String(Array.isArray(orders) ? orders.length : 0);
-          const pendingCount = Array.isArray(orders)
-            ? orders.filter((o) => o.status === 'PENDING_VERIFICATION').length
-            : 0;
+          document.getElementById('stat-orders').textContent = String(orders.length);
+          const pendingCount = orders.filter((o) => o.status === 'PENDING_VERIFICATION').length;
           document.getElementById('stat-pending').textContent = `${pendingCount} menunggu verifikasi`;
 
-          const safeUsers = Array.isArray(users) ? users : [];
-          const adminCount = safeUsers.filter((u) => u.role === 'ADMIN').length;
-          const agents = safeUsers.filter((u) => u.role === 'AGENT');
-          const pendingAgents = agents.filter((a) => a.is_active === false).length;
+          const adminCount = users.filter((u) => String(u.role || '').toUpperCase() === 'ADMIN').length;
+          const agents = users.filter((u) => String(u.role || '').toUpperCase() === 'AGENT');
+          const pendingAgents = agents.filter((a) => a.is_active === false || a.is_active === 'false' || a.is_active === 0).length;
 
           document.getElementById('stat-admins').textContent = String(adminCount);
           document.getElementById('stat-agents').textContent = String(agents.length);
           document.getElementById('stat-agents-pending').textContent = `${pendingAgents} menunggu aktif`;
 
-          renderUsersTable(safeUsers);
-          renderAgentQueue(safeUsers);
-          renderRecentOrders(Array.isArray(orders) ? orders.slice(0, 5) : []);
+          if (usersRes.ok) {
+            renderUsersTable(users);
+            renderAgentQueue(users);
+          }
+          renderRecentOrders(orders.slice(0, 5));
         } catch (err) {
           console.error('Gagal memuat dashboard Super Admin:', err);
+          showGlobalError('Gagal terhubung ke server saat memuat data Super Admin.');
         }
       }
 
@@ -341,7 +375,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
             ? 'bg-emerald-100 text-emerald-800'
             : 'bg-slate-100 text-slate-700';
 
-          const isActive = u.is_active !== false;
+          const isActive = !(u.is_active === false || u.is_active === 'false' || u.is_active === 0);
           const nikInfo = u.nik ? ` • NIK: <span class="font-mono">${escapeHtml(u.nik)}</span>` : '';
 
           let ktpLink = '';
@@ -389,7 +423,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
         const box = document.getElementById('agent-queue-list');
         const countEl = document.getElementById('agent-queue-count');
         const pending = (Array.isArray(users) ? users : []).filter(
-          (u) => String(u.role || '').toUpperCase() === 'AGENT' && u.is_active === false
+          (u) => String(u.role || '').toUpperCase() === 'AGENT' && (u.is_active === false || u.is_active === 'false' || u.is_active === 0)
         );
         if (countEl) countEl.textContent = String(pending.length);
         if (!box) return;
@@ -403,7 +437,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
           const uid = safeId(u.id);
           usersCache[uid] = u;
 
-          let ktpBtn = `<span class="text-[11px] text-slate-400">Tanpa foto KTP</span>`;
+          let ktpBtn = `<span class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">Foto KTP belum tersimpan di kolom DB</span>`;
           if (u.ktp_image_url && /^(https?:\/\/|data:image\/)/i.test(String(u.ktp_image_url).trim())) {
             ktpMap[uid] = String(u.ktp_image_url).trim();
             ktpBtn = `<button type="button" onclick="viewKtp('${uid}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">Lihat KTP</button>`;
@@ -421,7 +455,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
                 <p class="text-[11px] text-slate-600">${escapeHtml(u.email || '-')} • WA: ${escapeHtml(u.phone || '-')}</p>
                 <p class="text-[11px] text-slate-600">
                   NIK: <span class="font-mono">${escapeHtml(u.nik || '-')}</span>
-                  ${nikValid ? '' : '<span class="text-rose-600 font-bold">(format NIK tidak valid)</span>'}
+                  ${nikValid ? '' : '<span class="text-amber-700 font-semibold">(belum tercatat / perlu cek kolom nik)</span>'}
                   • Daftar: ${escapeHtml(dateTxt)}
                 </p>
               </div>
@@ -475,7 +509,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
 
       window.toggleUserStatus = async (id, nextActive) => {
         const target = usersCache[id];
-        const wasPendingAgent = !!(target && String(target.role || '').toUpperCase() === 'AGENT' && target.is_active === false);
+        const wasPendingAgent = !!(target && String(target.role || '').toUpperCase() === 'AGENT' && (target.is_active === false || target.is_active === 'false' || target.is_active === 0));
         const res = await authFetch(`${API_BASE}/api/superadmin/users/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -544,6 +578,7 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
       });
 
       document.getElementById('btn-refresh-users')?.addEventListener('click', loadDashboardData);
+      document.getElementById('btn-refresh-queue')?.addEventListener('click', loadDashboardData);
       loadDashboardData();
     </script>
   </body>
