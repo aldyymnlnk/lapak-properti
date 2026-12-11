@@ -64,6 +64,9 @@ const waConsultUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
       </section>
 
       <main class="max-w-5xl mx-auto px-4 -mt-8 pb-14 space-y-6">
+        <!-- NOTIFIKASI HIJAU: akun baru terdaftar -->
+        <div id="welcome-banner" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-xs"></div>
+
         <!-- KARTU STATISTIK RINGKAS -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
@@ -387,6 +390,17 @@ const waConsultUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
       }
 
       renderHeaderInfo();
+
+      try {
+        if (sessionStorage.getItem('ip_welcome') === '1') {
+          sessionStorage.removeItem('ip_welcome');
+          const wb = document.getElementById('welcome-banner');
+          if (wb && session) {
+            wb.textContent = `Akun berhasil terdaftar! Selamat datang di InfoProperti, ${session.name || 'Pengguna'}.`;
+            wb.classList.remove('hidden');
+          }
+        }
+      } catch {}
 
       const tabBtns = document.querySelectorAll('.prof-tab');
       const tabPanels = document.querySelectorAll('.tab-panel');

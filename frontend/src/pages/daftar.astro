@@ -251,6 +251,12 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
           ktpBase64 = '';
           return;
         }
+        if (file.size > 3 * 1024 * 1024) {
+          ktpBase64 = '';
+          ktpInput.value = '';
+          showAlert('Ukuran foto KTP maksimal 3 MB. Pilih foto yang lebih kecil.');
+          return;
+        }
         const reader = new FileReader();
         reader.onload = (ev) => {
           ktpBase64 = String(ev.target?.result || '');
@@ -264,6 +270,27 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
           isErr ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
         }`;
         alertBox.classList.remove('hidden');
+      }
+
+      // Setelah akun Pembeli tersimpan, langsung masuk otomatis supaya tidak perlu login ulang
+      async function autoLoginBuyer(email, password) {
+        try {
+          const res = await fetch(`${API_BASE}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.user) return false;
+          const user = { ...data.user, role: String(data.user.role || 'BUYER').trim().toUpperCase() };
+          ['lapak_agent', 'lapak_seller', 'ip_auth_token'].forEach((k) => localStorage.removeItem(k));
+          localStorage.setItem('ip_auth_user', JSON.stringify(user));
+          if (data.token) localStorage.setItem('ip_auth_token', data.token);
+          try { sessionStorage.setItem('ip_welcome', '1'); } catch {}
+          return true;
+        } catch {
+          return false;
+        }
       }
 
       document.getElementById('register-form')?.addEventListener('submit', async (e) => {
@@ -322,20 +349,30 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
               ktp_image_url: role === 'AGENT' ? ktpBase64 : undefined
             })
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (res.ok) {
-            showAlert(
-              role === 'AGENT'
-                ? 'Pendaftaran Agen terkirim! Akun menunggu verifikasi KTP oleh Super Admin. Anda akan dikabari lewat WhatsApp setelah akun aktif, lalu silakan masuk di halaman Login Agen.'
-                : 'Akun Pembeli berhasil dibuat! Mengalihkan ke halaman masuk...',
-              false
-            );
-            btn.textContent = role === 'AGENT' ? 'Menunggu Verifikasi' : 'Berhasil';
-            setTimeout(() => {
-              window.location.href = role === 'AGENT' ? '/agen/login' : '/masuk';
-            }, role === 'AGENT' ? 6000 : 1200);
+            if (role === 'AGENT') {
+              showAlert(
+                'Akun Agen berhasil terdaftar! Pengajuan Anda menunggu verifikasi KTP oleh Super Admin. Anda akan dikabari lewat WhatsApp setelah akun diaktifkan, lalu silakan masuk di halaman Login Agen.',
+                false
+              );
+              btn.textContent = 'Menunggu Verifikasi';
+              setTimeout(() => {
+                window.location.href = '/agen/login';
+              }, 6000);
+            } else {
+              showAlert('Akun berhasil terdaftar! Anda sedang dimasukkan ke profil...', false);
+              btn.textContent = 'Berhasil';
+              const loggedIn = await autoLoginBuyer(
+                document.getElementById('reg-email').value.trim(),
+                pass
+              );
+              setTimeout(() => {
+                window.location.href = loggedIn ? '/profil' : '/masuk?daftar=ok';
+              }, 1200);
+            }
           } else {
-            showAlert(data.error || 'Gagal mendaftar.');
+            showAlert(data.error || `Gagal mendaftar (kode ${res.status}). Coba lagi beberapa saat.`);
             btn.disabled = false;
             btn.textContent = 'Daftar Sekarang';
           }

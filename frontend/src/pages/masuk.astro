@@ -95,6 +95,10 @@ const API_URL = (import.meta as any).env?.PUBLIC_API_URL || '';
         alertBox.classList.remove('hidden');
       }
 
+      if (new URLSearchParams(window.location.search).get('daftar') === 'ok') {
+        showAlert('Akun berhasil terdaftar! Silakan masuk dengan email atau username dan kata sandi Anda.', false);
+      }
+
       function routeByRole(rawUser, token) {
         const normalizedRole = String(rawUser.role || 'BUYER').trim().toUpperCase();
         const sessionUser = {
